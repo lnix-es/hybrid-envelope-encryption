@@ -1,0 +1,22 @@
+name: check
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: tests contra OpenBao y S3 reales
+        run: |
+          export BAO_ROOT_TOKEN=$(openssl rand -hex 16)
+          export AWS_ACCESS_KEY_ID=demo AWS_SECRET_ACCESS_KEY=$(openssl rand -hex 16)
+          docker compose up -d --wait --wait-timeout 90
+          python -m unittest -v

@@ -1,0 +1,35 @@
+name: hybrid-envelope
+
+services:
+  # Lado on-prem: custodia la KEK. Modo dev = todo en memoria, SOLO para la demo.
+  openbao:
+    image: openbao/openbao:2.7.4
+    command: server -dev
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: ${BAO_ROOT_TOKEN:?define BAO_ROOT_TOKEN}
+      BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+      BAO_ADDR: http://127.0.0.1:8200
+    ports: ["127.0.0.1:8200:8200"]
+    networks: [onprem]
+    healthcheck:
+      test: [CMD, bao, status]
+      interval: 2s
+      retries: 30
+
+  # Lado nube: solo ve datos cifrados y DEK envueltas.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: server -s3 -dir=/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?define AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?define AWS_SECRET_ACCESS_KEY}
+    ports: ["127.0.0.1:8333:8333"]
+    networks: [cloud]
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "8333"]
+      interval: 2s
+      retries: 30
+
+networks:
+  onprem:
+  cloud:
